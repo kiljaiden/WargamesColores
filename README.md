@@ -11,6 +11,10 @@ Mejora el selector de color del juego en todas las ventanas y addons que lo usan
 > [!NOTE]
 > **[Descargar la versión 1.0.2](https://github.com/kiljaiden/WargamesColores/releases/latest)**
 
+<p align="center">
+  <img src="captura.png" alt="Wargames Colores en el juego" width="900">
+</p>
+
 ## Funciones
 
 ### Selector
