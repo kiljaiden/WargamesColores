@@ -1,0 +1,31 @@
+LICENCIA DE AUTORÍA — Wargames Colores
+Copyright (c) 2026 Don Arequipa - Líder de la Comunidad Wargames.
+Todos los derechos reservados.
+
+1. Uso permitido
+   Puedes instalar y usar este addon gratis en World of Warcraft, en tus personajes.
+
+2. Lo que necesita permiso escrito del autor
+   a) Modificar el addon (código, gráficos, sonidos o textos) y distribuir esa versión.
+   b) Copiar partes de su código, gráficos o sonidos en otros addons o programas.
+   c) Redistribuirlo o publicarlo en webs de descarga, repositorios o paquetes.
+   d) Venderlo, cobrar por él o por su acceso, o incluirlo en paquetes de pago.
+
+3. Autoría
+   Nadie puede quitar ni cambiar el nombre del autor, la dedicatoria, los créditos ni
+   este archivo, ni presentar el addon o partes de él como obra propia.
+
+4. Permisos
+   Para cualquier uso que no esté en el punto 1, pide permiso a Don Arequipa - Líder de la Comunidad Wargames.
+
+5. Sin garantía
+   El addon se ofrece «tal cual», sin garantía de ningún tipo. El autor no responde de
+   daños o pérdidas que pueda causar su uso.
+
+6. Partes de terceros
+   World of Warcraft, sus iconos, texturas y sonidos son de Blizzard Entertainment.
+   Las bibliotecas y piezas de otros autores que incluye el addon siguen siendo de sus
+   autores y conservan sus propias licencias; esta licencia no se aplica a ellas.
+
+   En este addon:
+   - Idea de Color Picker Advanced (Feyawen-Llane).

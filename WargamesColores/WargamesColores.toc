@@ -1,0 +1,12 @@
+## Interface: 30300
+## Title: Wargames Colores
+## Notes: Selector de color ampliado: barras RGBA y HSB, hexadecimal, 20 favoritos, 20 recientes, copiar y pegar, y muestras de clase, facción, calidad, recursos y arcoíris. De 3.3.5 a 8.3.7.
+## Author: Creado por Don Arequipa - Líder de la Comunidad Wargames
+## Version: 1.0.2
+## X-License: Todos los derechos reservados (ver LICENCIA.txt)
+## IconTexture: Interface\AddOns\WargamesColores\Media\Logo
+## SavedVariables: WargamesColoresDB
+
+Canal.lua
+Letra.lua
+Colores.lua
