@@ -808,7 +808,6 @@ local function Build()
 		end
 	end)
 
-	Letra:Init(function() return DB.letra end)
 	Letra:Add(f, { escala = true })
 end
 
@@ -924,6 +923,8 @@ ev:SetScript("OnEvent", function(self, event, name)
 	WargamesColoresDB = WargamesColoresDB or {}
 	DB = WargamesColoresDB
 	Defaults(DB, DEFAULTS)
+	Letra.escalaPropia = { leer = function() return DB.letra.escala or 1 end, poner = function(v) DB.letra.escala = v; Letra:Apply(false) end }
+	Letra:Init(function() return DB.letra end)      -- al cargar, para que JaidenUI+ lo vea sin abrir la ventana
 	Hook()
 	self:UnregisterEvent("ADDON_LOADED")
 end)

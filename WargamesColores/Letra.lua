@@ -1,5 +1,5 @@
 --[[ Letra.lua - pieza común de los addons de la Comunidad Wargames (WoW 3.3.5a)
-     Fuente, tamaño de letra y escala de ventana para todo un addon, sin tocar cómo crea sus textos.
+     Fuente, tamaño de letra, textura de las barras y escala de ventana para todo un addon, sin tocar cómo los crea.
 
      Recorre las ventanas que el addon registra y aplica la fuente y el tamaño elegidos a cada texto (FontString,
      EditBox, ScrollingMessageFrame). Recuerda la letra original de cada texto para poder volver atrás, y si el addon
@@ -9,14 +9,19 @@
 
      Uso:
        local L = ns.Letra
-       L:Init(function() return MiAddonDB.letra end)          -- tabla { font = "", letra = 1, escala = 1 }
+       L:Init(function() return MiAddonDB.letra end)          -- tabla { font = "", letra = 1, escala = 1, barra = "" }
        L:Add("MiVentana")                  -- ventana por nombre global, o el frame; { escala = true } añade la escala
        L:Add(function() return algo.frame end, { escala = true })
        L.FontList() -> { { "", "La del addon" }, { ruta, nombre }, ... }   (las del juego + SharedMedia)
-       L:Set("font" | "letra" | "escala", valor)             -- cambia y aplica
+       L:Set("font" | "letra" | "escala" | "barra", valor)   -- cambia y aplica
+       L.escalaPropia = { leer = f, poner = f }             -- si el addon ya guarda la escala de su ventana en otro sitio
+       L:Barra(textura)                    -- barra hecha con una textura suelta (las StatusBar se encuentran solas)
        L:Controls(parent, x, y, colores)                      -- controles listos si el addon no tiene los suyos
+
+     Al hacer Init, el addon se apunta en WargamesEstilo.addons[su nombre] = { claves(), leer(), poner(cambios) }:
+     por ahí JaidenUI+ administra el estilo de todos. Los ajustes se guardan siempre en la base de cada addon.
      Creado por Don Arequipa - Líder de la Comunidad Wargames. ]]
-local _, ns = ...
+local ADDON, ns = ...
 local L = { roots = {}, opts = {} }
 ns.Letra = L
 
@@ -31,11 +36,32 @@ local function DB()
 	if d.font == nil then d.font = "" end
 	if d.letra == nil then d.letra = 1 end
 	if d.escala == nil then d.escala = 1 end
+	if d.barra == nil then d.barra = "" end
 	return d
 end
 L.DB = DB
 
-function L:Init(getdb) self.getdb = getdb end
+function L:Init(getdb) self.getdb = getdb; self:Registrar() end
+
+--- Se apunta en el registro común. Si el addon ya se apuntó con su propia entrada, manda la suya.
+function L:Registrar()
+	local E = _G.WargamesEstilo or {}; _G.WargamesEstilo = E; E.addons = E.addons or {}
+	if type(ADDON) ~= "string" or E.addons[ADDON] then return end
+	E.addons[ADDON] = {
+		claves = function()
+			local esc = L.escalaPropia; for _, o in ipairs(L.opts) do esc = esc or o.escala end
+			return { font = true, letra = true, escala = esc and true or nil, barra = L.hayBarras and true or nil }
+		end,
+		leer = function() local d = DB(); return d and { font = d.font, letra = d.letra, escala = L.escalaPropia and L.escalaPropia.leer() or d.escala, barra = d.barra } or nil end,
+		poner = function(t)
+			local d = DB(); if not d then return end
+			for _, k in ipairs({ "font", "letra", "escala", "barra" }) do if t[k] ~= nil then d[k] = t[k] end end
+			if t.escala and L.escalaPropia then d.escala = 1; pcall(L.escalaPropia.poner, t.escala) end
+			L:Apply(false)
+			if L.onChange then for k, v in pairs(t) do pcall(L.onChange, k, v) end end
+		end,
+	}
+end
 
 --- Fuentes que se pueden elegir. withDefault: primera entrada «La del addon» ("").
 function L.FontList(noDefault)
@@ -57,7 +83,19 @@ function L.FontName(path)
 	return (path:match("([^\\/]+)%.[tT][tT][fF]$")) or path
 end
 
-local function Custom(d) return d and ((d.font or "") ~= "" or math.abs((d.letra or 1) - 1) > 0.001) end
+--- Texturas de barra que se pueden elegir (SharedMedia). La primera, «La del addon» ("").
+function L.BarList()
+	local list = { { "", "La del addon" } }
+	local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+	for _, n in ipairs(LSM and LSM:List("statusbar") or {}) do local p = LSM:Fetch("statusbar", n); if p then list[#list + 1] = { p, n } end end
+	return list
+end
+function L.BarName(path)
+	for _, f in ipairs(L.BarList()) do if f[1] == (path or "") then return f[2] end end
+	return path:match("([^\\/]+)$") or path
+end
+
+local function Custom(d) return d and ((d.font or "") ~= "" or (d.barra or "") ~= "" or math.abs((d.letra or 1) - 1) > 0.001) end
 
 -------------------------------------------------------------------------------
 -- Textos
@@ -65,6 +103,7 @@ local function Custom(d) return d and ((d.font or "") ~= "" or math.abs((d.letra
 local orig = setmetatable({}, { __mode = "k" })   -- texto -> { face, size, flags, sf, ss }
 
 local function Touch(fs, d)
+	if fs.letraPropia then return end   -- el addon ya le pone la letra y el tamaño de Letra
 	local face, size, flags = fs:GetFont()
 	if not face or not size then return end
 	local o = orig[fs]
@@ -84,11 +123,44 @@ local function Touch(fs, d)
 	o.sf, o.ss, o.sfl = fs:GetFont()
 end
 
+-------------------------------------------------------------------------------
+-- Barras
+-------------------------------------------------------------------------------
+local origBar = setmetatable({}, { __mode = "k" })   -- StatusBar o textura -> { path, sp }
+local sueltas = setmetatable({}, { __mode = "k" })   -- texturas que hacen de barra
+local function TouchBar(b, d, suelta)
+	if b.barraPropia then return end
+	local t = suelta and b or b:GetStatusBarTexture()
+	local p = t and t.GetTexture and t:GetTexture()
+	if type(p) ~= "string" or p:find("^Solid") or p:find("^Portrait") then return end
+	local o, quiero = origBar[b], d.barra or ""
+	if not o then
+		if quiero == "" then return end
+		o = { path = p }; origBar[b] = o
+	elseif p ~= o.sp then o.path = p end               -- el addon la cambió por su cuenta: nueva original
+	local pon = quiero ~= "" and quiero or o.path
+	if p == o.sp and o.pon == pon then return end
+	if suelta then
+		local r, g, bl, a = t:GetVertexColor(); t:SetTexture(pon); if r then t:SetVertexColor(r, g, bl, a) end
+	else
+		local r, g, bl, a = b:GetStatusBarColor(); b:SetStatusBarTexture(pon); if r then b:SetStatusBarColor(r, g, bl, a) end
+		t = b:GetStatusBarTexture()
+	end
+	o.pon, o.sp = pon, t and t:GetTexture()
+end
+--- Una textura suelta que hace de barra (se estira con SetWidth). Devuelve la misma textura.
+function L:Barra(t)
+	sueltas[t] = true; self.hayBarras = true
+	local d = DB(); if d then TouchBar(t, d, true) end
+	return t
+end
+
 local TEXTUAL = { EditBox = true, ScrollingMessageFrame = true, MessageFrame = true }
 local function Walk(f, d, depth)
 	if depth > 40 then return end
 	local kind = f:GetObjectType()
 	if TEXTUAL[kind] and f.GetFont then Touch(f, d) end
+	if kind == "StatusBar" then if not f.barraPropia then L.hayBarras = true end TouchBar(f, d) end
 	if f.GetRegions then
 		local n = select("#", f:GetRegions())
 		if n > 0 then
@@ -109,9 +181,10 @@ end
 -- Ventanas
 -------------------------------------------------------------------------------
 local function Resolve(r)
-	if type(r) == "string" then return _G[r] end
-	if type(r) == "function" then local ok, f = pcall(r); return ok and f or nil end
-	return r
+	local f = r
+	if type(r) == "string" then f = _G[r] elseif type(r) == "function" then local ok, v = pcall(r); f = ok and v or nil end
+	-- solo marcos: puede haber una tabla global con el mismo nombre que una ventana aún sin crear
+	if type(f) == "table" and type(f.GetObjectType) == "function" then return f end
 end
 
 local pending
@@ -146,6 +219,7 @@ function L:Apply(onlyShown)
 			if not onlyShown or f:IsShown() then Walk(f, d, 0) end
 		end
 	end
+	for t in pairs(sueltas) do TouchBar(t, d, true) end
 end
 
 function L:Set(key, value)
@@ -220,8 +294,8 @@ function L:Controls(parent, x, y, c, conEscala, ancho)
 	local t1 = Label(parent, "Fuente", c.tenue, 10); t1:SetPoint("TOPLEFT", x, yy)
 	local fonts = function() return L.FontList() end
 	local s1 = Stepper(parent, ancho, c, function() return (DB() or {}).font or "" end, function(v) L:Set("font", v) end, L.FontName)
-	local function Cycle(dir) return function(cur)
-		local list = fonts(); local idx = 1
+	local function Cycle(dir, lista) return function(cur)
+		local list = (lista or fonts)(); local idx = 1
 		for i, f in ipairs(list) do if f[1] == cur then idx = i end end
 		idx = (idx - 1 + dir) % #list + 1
 		return list[idx][1]
@@ -235,6 +309,14 @@ function L:Controls(parent, x, y, c, conEscala, ancho)
 		function(v) return ("%d%%"):format(v * 100 + 0.5) end, 0.8, 1.6, 0.05)
 	s2:SetPoint("TOPLEFT", x, yy - 14)
 	yy = yy - 46
+	if L.hayBarras then
+		local t4 = Label(parent, "Barras", c.tenue, 10); t4:SetPoint("TOPLEFT", x, yy)
+		local s4 = Stepper(parent, ancho, c, function() return (DB() or {}).barra or "" end, function(v) L:Set("barra", v) end, L.BarName)
+		s4.minus:SetScript("OnClick", function() L:Set("barra", Cycle(-1, L.BarList)((DB() or {}).barra or "")); s4.Paint() end)
+		s4.plus:SetScript("OnClick", function() L:Set("barra", Cycle(1, L.BarList)((DB() or {}).barra or "")); s4.Paint() end)
+		s4:SetPoint("TOPLEFT", x, yy - 14)
+		yy = yy - 46
+	end
 	if conEscala then
 		local t3 = Label(parent, "Escala de la ventana", c.tenue, 10); t3:SetPoint("TOPLEFT", x, yy)
 		local s3 = Stepper(parent, ancho, c, function() return (DB() or {}).escala or 1 end, function(v) L:Set("escala", v) end,
@@ -291,7 +373,7 @@ function L:Button(parent, c, conEscala, titulo)
 	b:SetScript("OnEnter", function()
 		t:SetTextColor(1, 1, 1)
 		GameTooltip:SetOwner(b, "ANCHOR_BOTTOM"); GameTooltip:AddLine(titulo or "Letra y tamaño")
-		GameTooltip:AddLine("Fuente, tamaño de letra" .. (conEscala and " y escala de la ventana." or "."), 1, 1, 1, true); GameTooltip:Show()
+		GameTooltip:AddLine("Fuente, tamaño de letra" .. (L.hayBarras and ", barras" or "") .. (conEscala and " y escala de la ventana." or "."), 1, 1, 1, true); GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function() local a = c.acento or { 1, 0.82, 0 }; t:SetTextColor(a[1], a[2], a[3]); GameTooltip:Hide() end)
 	return b

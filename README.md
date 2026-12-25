@@ -6,10 +6,10 @@
 
 Mejora el selector de color del juego en todas las ventanas y addons que lo usan.
 
-![versión](https://img.shields.io/badge/versión-1.0.2-blue) ![WoW](https://img.shields.io/badge/WoW-3.3.5a_a_8.3.7-orange) ![idioma](https://img.shields.io/badge/idioma-español-green)
+![versión](https://img.shields.io/badge/versión-1.0.3-blue) ![WoW](https://img.shields.io/badge/WoW-3.3.5a_a_8.3.7-orange) ![idioma](https://img.shields.io/badge/idioma-español-green)
 
 > [!NOTE]
-> **[Descargar la versión 1.0.2](https://github.com/kiljaiden/WargamesColores/releases/latest)**
+> **[Descargar la versión 1.0.3](https://github.com/kiljaiden/WargamesColores/releases/latest)**
 
 <p align="center">
   <img src="captura.png" alt="Wargames Colores en el juego" width="900">
