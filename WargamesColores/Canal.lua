@@ -1,17 +1,19 @@
 --[[ Canal común de los addons de la Comunidad Wargames (WoW 3.3.5a)
-     Solo hay DOS canales ocultos para todos: «Wargames» (addons Wargames...) y «Pathwatch» (addons Pathwatch...).
+     Solo hay TRES canales ocultos para todos: «Wargames» (addons Wargames...), «Pathwatch» (addons Pathwatch...)
+     y «ComunidadWargames» para los demás (el juego no admite espacios en el nombre de un canal).
      Cada addon lleva este mismo archivo, el primero de su .toc. El primero que carga monta el canal y los demás se suman:
        · se entra una sola vez y no se sale mientras lo use algún addon
        · una sola cola de envío para todos (un mensaje cada 1,1 s), para no saltar el antispam
        · no se ve en ninguna ventana de chat, ni sus mensajes ni quién entra o sale
      Cada mensaje empieza por el código de su addon (WGS7;, WGG1;, WGB1;...), así que nadie lee lo de otro.
      Lo único que manda por su cuenta: CNL1;V;addon=versión,...   para avisar si alguien lleva una versión más nueva.
-       WargamesCanal / PathwatchCanal:  Usar(quien)  Soltar(quien)  Enviar(msg)  Indice()  EsSuCanal(nombre)
+       WargamesCanal / PathwatchCanal / ComunidadWargamesCanal:  Usar(quien)  Soltar(quien)  Enviar(msg)  Indice()  EsSuCanal(nombre)
      Creado por Don Arequipa - Líder de la Comunidad Wargames. ]]
 local ADDON = ...
 if select(4, GetBuildInfo()) ~= 30300 then return end      -- en los demás clientes no se usa
-local LIB = 1
-local NOMBRE = ADDON:lower():find("^pathwatch") and "Pathwatch" or "Wargames"
+local LIB = 2
+local bajo = ADDON:lower()
+local NOMBRE = bajo:find("^pathwatch") and "Pathwatch" or (bajo:find("^wargames") or bajo:find("^wgroster")) and "Wargames" or "ComunidadWargames"
 local CLAVE = "comunidadwg"      -- para que nadie entre por casualidad con /unirse
 local GLOBAL = NOMBRE .. "Canal"
 
@@ -64,10 +66,10 @@ end
 
 -- ---------------------------------------------------------------- no se ve en el chat
 
--- Este filtro oculta los dos canales, porque los addons Pathwatch cargan antes que los Wargames
-if not _G.ComunidadCanalFiltro then
-	_G.ComunidadCanalFiltro = true
-	local OCULTO = { wargames = true, pathwatch = true }
+-- Este filtro oculta los tres canales, porque los addons Pathwatch cargan antes que los Wargames
+if _G.ComunidadCanalFiltro ~= 2 then
+	_G.ComunidadCanalFiltro = 2
+	local OCULTO = { wargames = true, pathwatch = true, comunidadwargames = true }
 	local function Filtro(_, _, _, _, _, _, _, _, _, _, nombre) return type(nombre) == "string" and OCULTO[nombre:lower()] or false end
 	for _, e in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER", "CHAT_MSG_CHANNEL_JOIN", "CHAT_MSG_CHANNEL_LEAVE", "CHAT_MSG_CHANNEL_LIST" }) do
 		ChatFrame_AddMessageEventFilter(e, Filtro)
@@ -111,6 +113,18 @@ local function AlOir(msg, autor)
 	end
 end
 
+-- ---------------------------------------------------------------- canales viejos
+
+-- Las versiones anteriores abrían un canal por addon, y el juego recuerda algunos: se sale de ellos una vez al entrar
+local VIEJOS = { campanasguerra = true, centinelagrupos = true, raiderpoints = true, wargamesred = true, wgguias = true, wgbuscador = true }
+local function DejarViejos()
+	if _G.ComunidadCanalLimpio then return end
+	_G.ComunidadCanalLimpio = true
+	for _, n in ipairs({ GetChannelList() }) do
+		if type(n) == "string" and (VIEJOS[n:lower()] or n:lower():find("^rrxsync%d+$")) then LeaveChannelByName(n) end
+	end
+end
+
 -- ---------------------------------------------------------------- reloj
 
 local primero, otra
@@ -133,7 +147,7 @@ C.marco:SetScript("OnUpdate", function(_, el)
 	if reloj < 1 then return end
 	reloj = 0
 	local t = GetTime()
-	if primero and t >= primero then primero, listo = nil, true end
+	if primero and t >= primero then primero, listo = nil, true; DejarViejos() end
 	if ocultarEn and t >= ocultarEn then ocultarEn = nil; Ocultar() end
 	if listo and not C:Indice() then Entrar() end
 	if otra and t >= otra then otra = t + 1800; DecirVersiones() end
